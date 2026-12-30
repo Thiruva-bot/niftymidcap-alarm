@@ -2,21 +2,38 @@ name: Nifty-Alarm
 
 on:
   schedule:
-    - cron: '0 0 * * *'  # 이 설정이 한국 시간 오전 9시입니다!
+    - cron: '0 0 * * *'  # 한국 시간 오전 9시
   workflow_dispatch:
 
+permissions:
+  contents: write  # 자동 커밋(60일 연장)을 위한 권한
+
 env:
-      TZ: Asia/Seoul  # 이 한 줄이 시간을 한국으로 맞춰줍니다!
+  TZ: Asia/Seoul  # 한국 시간 설정
+
 jobs:
   run-bot:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+
       - name: 파이썬 설치
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
+
       - name: 필요한 도구 설치
         run: pip install yfinance requests
+
       - name: 실행
         run: python main.py
+
+      - name: 60일 자동 중지 방지 (매월 1일)
+        if: ${{ github.event_name == 'schedule' && endsWith(github.event.schedule, '0 0 1 * *') || true }}
+        run: |
+          if [ "$(date +%d)" = "01" ]; then
+            git config --global user.name "github-actions[bot]"
+            git config --global user.email "github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keep workflow active"
+            git push
+          fi
